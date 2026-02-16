@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>ORALAPOR · Lapor Kejadian</title>
+  
+  <!-- Google Maps API -->
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyB41DRUbKWJHPxaFjMAwdrzWzbVKartNGg&libraries=places"></script>
+  
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0"></script>
+  
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  
+  <!-- Lightbox2 untuk foto fullscreen -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/lightbox2/2.11.4/css/lightbox.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lightbox2/2.11.4/js/lightbox.min.js"></script>
+  
+  <!-- CSS Terpisah -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand" id="brandLogo">
+      <h1>ORALAPOR</h1>
+      <span>wadah laporan masyarakat</span>
+    </div>
+    <button class="admin-hidden-btn" id="hiddenBtnA">A</button>
+  </header>
+
+  <main class="app-main">
+    <!-- Panel Masyarakat -->
+    <div id="publicPanel" class="public-panel">
+      <h2>Laporkan Kejadian</h2>
+      <form id="laporanForm">
+        <div class="form-grid">
+          <div class="field">
+            <label>Kategori</label>
+            <select id="kategori">
+              <option value="" selected>-- pilih --</option>
+              <option value="infrastruktur">Infrastruktur</option>
+              <option value="lingkungan">Lingkungan</option>
+              <option value="kriminalitas">Kriminalitas</option>
+              <option value="sosial">Sosial</option>
+              <option value="kesehatan">Kesehatan</option>
+              <option value="pendidikan">Pendidikan</option>
+              <option value="transportasi">Transportasi</option>
+              <option value="bencana">Bencana Alam</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Kategori Kustom</label>
+            <input type="text" id="kategoriKustom" placeholder="tulis sendiri">
+          </div>
+          <div class="field">
+            <label>Tanggal</label>
+            <div class="action-row">
+              <input type="date" id="tanggal" required>
+              <button type="button" class="btn-secondary" id="todayBtn">Hari Ini</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Lokasi</label>
+            <div class="action-row">
+              <input type="text" id="alamat" placeholder="cari alamat..." required>
+              <button type="button" class="btn-secondary" id="cariLokasiBtn">Cari</button>
+              <button type="button" class="btn-secondary" id="lokasiTerkiniBtn">📍 Lokasi</button>
+            </div>
+          </div>
+          <div class="full-col field">
+            <label>Deskripsi</label>
+            <textarea id="deskripsi" rows="4" required placeholder="Jelaskan kejadian secara detail..."></textarea>
+          </div>
+          <div class="full-col field">
+            <label>Upload Foto/Video</label>
+            <div class="file-zone">
+              <input type="file" id="lampiran" accept="image/*,video/*" multiple>
+              <div style="margin-top:0.5rem; color:#1d4a77; font-weight:600;" id="fileCount"></div>
+              <div style="font-size:0.8rem; color:#2b5881;">Klik atau drag & drop file (bisa banyak)</div>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" id="submitBtn">Kirim Laporan</button>
+      </form>
+    </div>
+
+    <!-- Panel Admin -->
+    <div id="adminPanel" class="admin-panel">
+      <div class="dashboard-top">
+        <div class="stats-mini">
+          <div class="stat-mini-card">
+            <div class="stat-mini-value" id="statBaru">0</div>
+            <div class="stat-mini-label">Baru</div>
+          </div>
+          <div class="stat-mini-card">
+            <div class="stat-mini-value" id="statProses">0</div>
+            <div class="stat-mini-label">Diproses</div>
+          </div>
+          <div class="stat-mini-card">
+            <div class="stat-mini-value" id="statSelesai">0</div>
+            <div class="stat-mini-label">Selesai</div>
+          </div>
+          <div class="stat-mini-card">
+            <div class="stat-mini-value" id="statArsip">0</div>
+            <div class="stat-mini-label">Arsip</div>
+          </div>
+        </div>
+        <div class="chart-small">
+          <canvas id="donutChart" style="max-height: 120px;"></canvas>
+        </div>
+        <div class="chart-small">
+          <canvas id="barChart" style="max-height: 120px;"></canvas>
+        </div>
+      </div>
+
+      <div class="filter-section">
+        <input type="text" class="search-box" id="searchInput" placeholder="🔍 Cari alamat, deskripsi, kategori...">
+        <div class="filter-tags" id="kategoriFilter"></div>
+        <select id="statusFilter" class="tag" style="min-width:140px;">
+          <option value="semua">Semua Status</option>
+          <option value="baru">Baru</option>
+          <option value="proses">Diproses</option>
+          <option value="selesai">Selesai</option>
+        </select>
+      </div>
+
+      <h3 style="margin:1.5rem 0 1rem; font-size:1.5rem;">Laporan Aktif</h3>
+      <div id="aktifContainer" class="laporan-grid"></div>
+
+      <div class="arsip-section">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
+          <h3 style="font-size:1.5rem;">Arsip</h3>
+          <button class="btn-secondary" id="hapusSemuaArsip">Kosongkan Arsip</button>
+        </div>
+        <div id="arsipContainer" class="laporan-grid"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Password Modal -->
+  <div id="passwordModal" class="password-modal">
+    <div class="password-box">
+      <h3>Admin Login</h3>
+      <input type="password" id="passwordInput" placeholder="Masukkan password" autocomplete="off">
+      <div class="btn-group">
+        <button class="btn-login" id="loginBtn">Masuk</button>
+        <button class="btn-cancel" id="cancelBtn">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>ORALAPOR · wadah laporan masyarakat</footer>
+
+  <!-- JavaScript Terpisah -->
+  <script src="script.js"></script>
+</body>
+</html>
